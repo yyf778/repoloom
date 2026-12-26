@@ -1,5 +1,5 @@
 "use client";
-// 知识库列表与创建向导入口：显示每库文档/切片和运行配置，进入详情后再处理上传与召回测试。
+// 展示已接入仓库的知识文档、切片数量和检索配置。
 
 import { useEffect, useState } from "react";
 import Link from "next/link";

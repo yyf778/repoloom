@@ -131,7 +131,6 @@ async def _emit_progress(callback: ProgressCallback | None, **payload: Any) -> N
 
 # 为项目固定 Ragas/LangChain 组合处理特定导入兼容点，范围仅限该接口适配。
 # 缺依赖或 Judge 不可用仍应显式失败，不能把兼容占位解释成真实模型评分已经可运行。
-# 维护此处时需核对项目锁定版本，不顺手改动其他运行库或业务逻辑。
 def _ensure_ragas_compatibility() -> None:
     """Bridge a Ragas 0.4.3 import removed by langchain-community 0.4.
 

@@ -343,7 +343,7 @@ def _load_skill(path: Path) -> SkillDefinition:
 
 # 按文件前部的 frontmatter 边界分离结构化清单与指令正文，再验证是否符合预期形状。
 # 清单缺失/边界错误应报告具体文件，不能把整篇 Markdown 当成某个字段继续运行。
-# 正文内容会进入模型提示，说明性注释不能因此修改 Skill 指令文本。
+# Skill 正文作为模型指令保留原文，注册器只解析 frontmatter 并存储正文。
 def _split_frontmatter(text: str, path: Path) -> tuple[dict[str, Any], str]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     if not lines or lines[0].strip() != "---":

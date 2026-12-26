@@ -179,16 +179,21 @@ type IssueDraftResponse = { draft_id: string; status: string; title: string };
 const ACTIVE_STATUSES = new Set(["queued", "running"]);
 const DEFAULT_EVAL_SUITE_ID = "repoloom-real-project-rag-baseline";
 const LEGACY_DEFAULT_EVAL_SHA256 = "c1c1aab0a8e9f694d0c024f0748479b7f140f685593a4dfd4f23e3463331d415";
-const CURRENT_DEFAULT_EVAL_SHA256 = "235977c3a1480d9b6b40fcb1d2688d520620869d600526c7b4a702f622758eb0";
+const CURRENT_CRLF_DEFAULT_EVAL_SHA256 = "235977c3a1480d9b6b40fcb1d2688d520620869d600526c7b4a702f622758eb0";
+const CURRENT_LF_DEFAULT_EVAL_SHA256 = "ad368eb3dcb315504cd89ce8d68344edfed6b847325a4fc0c916986dceb90d0f";
+const DEFAULT_EVAL_COMPATIBLE_SHA256S = new Set([
+  LEGACY_DEFAULT_EVAL_SHA256,
+  CURRENT_CRLF_DEFAULT_EVAL_SHA256,
+  CURRENT_LF_DEFAULT_EVAL_SHA256,
+]);
 
 function evaluationSetsMatchForRecommendation(left?: EvalSet, right?: EvalSet) {
-  if (left?.sha256 === right?.sha256) return true;
-  const hashes = new Set([left?.sha256, right?.sha256]);
-  return left?.id === DEFAULT_EVAL_SUITE_ID
-    && right?.id === DEFAULT_EVAL_SUITE_ID
-    && hashes.size === 2
-    && hashes.has(LEGACY_DEFAULT_EVAL_SHA256)
-    && hashes.has(CURRENT_DEFAULT_EVAL_SHA256);
+  if (!left?.id || left.id !== right?.id) return false;
+  const hashes = [left.sha256, right.sha256];
+  if (hashes.some((hash) => !hash || !/^[0-9a-f]{64}$/.test(hash))) return false;
+  if (hashes[0] === hashes[1]) return true;
+  return left.id === DEFAULT_EVAL_SUITE_ID
+    && hashes.every((hash) => DEFAULT_EVAL_COMPATIBLE_SHA256S.has(hash!));
 }
 
 const METRICS = [
@@ -347,7 +352,7 @@ export default function EvalsPage() {
     // 前端按 hash 推荐候选基线只是便利；后端还要核对 Judge、Top-K 等完整可比较条件。
     const currentSet = result.result.evaluation_set;
     const compatible = baselineOptions.find((item) => evaluationSetsMatchForRecommendation(item.result.evaluation_set, currentSet));
-    setBaselineId((compatible || baselineOptions[0])?.eval_id || "");
+    setBaselineId(compatible?.eval_id || "");
   }, [baselineId, baselineOptions, result]);
 
   // 保存后端 eval_id 并进入轮询；任务进度由服务端持久化，离开或刷新页面不等于取消后台任务。

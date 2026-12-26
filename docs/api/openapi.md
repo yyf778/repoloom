@@ -21,3 +21,19 @@
 - `POST /api/search`
 - `POST /api/reports/weekly`
 - `POST /api/evals/run`
+
+## RAG Endpoints
+
+Connect a repository with `POST /api/repos/connect`, then use the repository RAG routes to inspect settings and manage documents.
+
+- `GET /api/rag/repositories`
+- `GET /api/rag/repositories/{repo_id}`
+- `PATCH /api/rag/repositories/{repo_id}/config`
+- `GET /api/rag/repositories/{repo_id}/documents`
+- `POST /api/rag/repositories/{repo_id}/documents`
+- `GET /api/rag/repositories/{repo_id}/retrieval-tests`
+- `POST /api/rag/repositories/{repo_id}/retrieval-tests`
+- `GET /api/rag/{repo_id}/status`
+- `POST /api/rag/{repo_id}/search`
+- `POST /api/rag/{repo_id}/ask`
+- `POST /api/rag/{repo_id}/reindex`

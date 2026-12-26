@@ -20,26 +20,35 @@ from app.services.evals.ragas_runner import (
     rescore_rag_result,
     run_rag_quality_eval,
 )
-from app.services.evals.suites import AUTO_SMOKE_SUITE_ID, list_eval_suites, load_eval_suite
+from app.services.evals.suites import (
+    AUTO_SMOKE_SUITE_ID,
+    DEFAULT_EVAL_COMPATIBLE_SHA256S,
+    DEFAULT_EVAL_SUITE_ID,
+    list_eval_suites,
+    load_eval_suite,
+)
 from app.services.evals.runner import run_basic_eval
 from app.services.permissions import require_permission, write_audit_log
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-DEFAULT_EVAL_SUITE_ID = "repoloom-real-project-rag-baseline"
-LEGACY_DEFAULT_EVAL_SHA256 = "c1c1aab0a8e9f694d0c024f0748479b7f140f685593a4dfd4f23e3463331d415"
-CURRENT_DEFAULT_EVAL_SHA256 = "235977c3a1480d9b6b40fcb1d2688d520620869d600526c7b4a702f622758eb0"
-
-
 def _evaluation_sets_compatible(base_set: dict, candidate_set: dict) -> bool:
+    suite_id = base_set.get("id")
+    if not suite_id or suite_id != candidate_set.get("id"):
+        return False
     base_hash = base_set.get("sha256")
     candidate_hash = candidate_set.get("sha256")
+    if not all(
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+        for value in (base_hash, candidate_hash)
+    ):
+        return False
     if base_hash == candidate_hash:
         return True
-    if base_set.get("id") != DEFAULT_EVAL_SUITE_ID or candidate_set.get("id") != DEFAULT_EVAL_SUITE_ID:
-        return False
-    return {base_hash, candidate_hash} == {LEGACY_DEFAULT_EVAL_SHA256, CURRENT_DEFAULT_EVAL_SHA256}
+    return suite_id == DEFAULT_EVAL_SUITE_ID and {base_hash, candidate_hash} <= DEFAULT_EVAL_COMPATIBLE_SHA256S
 
 
 def _request_case(item) -> RagEvalCase:

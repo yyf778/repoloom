@@ -64,7 +64,7 @@ class GitHubClient:
         url = f"{self.base_url}{path}"
         items: list[dict] = []  # 跨页累积的有效主记录；不在每次翻页时重置
         visited: set[str] = set()  # 已经访问过的完整分页地址，最初为空，用来识别 next 回环
-        pages = 0  # 尚未成功读取任何页，所以页数从 0 开始；每个有效列表响应只增加一次
+        pages = 0  # 已处理的分页响应数，用于限制分页循环。
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
             # 只要还有下一页地址就继续；没有 next 时把 url 置空，循环自然结束，不能只取第一页就声称同步完成。
             while url:

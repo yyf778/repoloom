@@ -25,7 +25,7 @@ class StdioMcpClient:
     # 每次调用启动一个 stdio 子进程，先 initialize，再通知 initialized，最后发 tools/call。
     # finally 无论成功失败都停止进程，避免工具异常后留下后台解释器。
     # 当前实现顺序等待单行响应，不是支持并发/任意通知分流的通用完整 MCP SDK。
-    # 请求带递增 ID 便于协议标识，但不能把这段代码描述成已实现完整响应 ID 配对验证。
+    # 响应按调用顺序读取；当前实现不复用进程并发调用，也不校验响应 ID。
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         process = await self._start()
         try:
@@ -62,7 +62,7 @@ class StdioMcpClient:
 
     # 使用当前 Python 解释器和明确脚本参数启动服务，把 stdin/stdout/stderr 分别接成管道。
     # 数据库 URL 明确传给子进程，保证记忆服务查询同一后端数据库；字符编码设 UTF-8 便于中文协议。
-    # AUTO_SYNC_ENABLED 使用 setdefault，仅在环境没有此键时补 false，不应误说成总是强制关闭继承配置。
+    # AUTO_SYNC_ENABLED 仅在父进程未设置时补为 false，已有值会传递给子进程。
     # 参数通过 create_subprocess_exec 传递而非 shell 拼接，避免普通参数被解释成 shell 语法。
     async def _start(self) -> asyncio.subprocess.Process:
         env = os.environ.copy()

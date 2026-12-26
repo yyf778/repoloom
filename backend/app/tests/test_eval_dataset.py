@@ -14,7 +14,16 @@ from app.core.config import settings
 from app.db.models import Base, Conversation, Document, EvalRun, Issue, Repository
 from app.db.session import get_db
 from app.services.evals.ragas_runner import _hard_rules
-from app.services.evals.suites import DEFAULT_SUITE_DIR, load_eval_suite
+from app.services.evals.suites import (
+    CURRENT_CRLF_DEFAULT_EVAL_SHA256,
+    CURRENT_LF_DEFAULT_EVAL_SHA256,
+    DEFAULT_EVAL_COMPATIBLE_SHA256S,
+    DEFAULT_EVAL_SUITE_ID,
+    DEFAULT_SUITE_DIR,
+    LEGACY_DEFAULT_EVAL_SHA256,
+    _read_suite,
+    load_eval_suite,
+)
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -56,7 +65,32 @@ def test_bundled_dataset_and_default_loader_directory_match():
     assert DEFAULT_SUITE_DIR == ROOT / "docs" / "datas" / "evals"
     assert len(dataset["suite"]["cases"]) == 5
     assert len(dataset["files"]) == 4
+    assert dataset["sha256"] == CURRENT_LF_DEFAULT_EVAL_SHA256
     assert prepare.main(["--check"]) == 0
+
+
+def test_default_suite_hashes_preserve_raw_lf_and_crlf_bytes(tmp_path):
+    raw = prepare.SUITE_PATH.read_bytes()
+    lf_bytes = raw.replace(b"\r\n", b"\n")
+    crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+    lf_path = tmp_path / "rag_cases_lf.json"
+    crlf_path = tmp_path / "rag_cases_crlf.json"
+    lf_path.write_bytes(lf_bytes)
+    crlf_path.write_bytes(crlf_bytes)
+
+    lf_dataset = prepare.load_dataset(lf_path, prepare.KNOWLEDGE_DIR)
+    crlf_dataset = prepare.load_dataset(crlf_path, prepare.KNOWLEDGE_DIR)
+    assert lf_dataset["sha256"] == CURRENT_LF_DEFAULT_EVAL_SHA256
+    assert crlf_dataset["sha256"] == CURRENT_CRLF_DEFAULT_EVAL_SHA256
+    assert _read_suite(lf_path)[1] == CURRENT_LF_DEFAULT_EVAL_SHA256
+    assert _read_suite(crlf_path)[1] == CURRENT_CRLF_DEFAULT_EVAL_SHA256
+    assert lf_dataset["suite"]["cases"] == crlf_dataset["suite"]["cases"]
+    assert len(LEGACY_DEFAULT_EVAL_SHA256) == 64
+    assert DEFAULT_EVAL_COMPATIBLE_SHA256S == {
+        LEGACY_DEFAULT_EVAL_SHA256,
+        CURRENT_CRLF_DEFAULT_EVAL_SHA256,
+        CURRENT_LF_DEFAULT_EVAL_SHA256,
+    }
 
 
 @pytest.mark.parametrize("broken", ["missing_source", "duplicate_id", "bad_regex", "bad_reference"])
@@ -135,19 +169,59 @@ def test_demo_repository_legacy_name_is_migrated_and_reused(dataset_api):
         assert db.query(Issue).filter(Issue.repo_id == legacy_id, Issue.title == "Preserved issue").count() == 1
 
 
-def test_eval_comparison_accepts_only_the_known_metadata_only_suite_revision():
-    suite_id = "repoloom-real-project-rag-baseline"
-    legacy_hash = "c1c1aab0a8e9f694d0c024f0748479b7f140f685593a4dfd4f23e3463331d415"
-    current_hash = prepare.load_dataset()["sha256"]
-    old_run = EvalRun(name="old", result_json={"evaluation_set": {"id": suite_id, "sha256": legacy_hash}})
-    current_run = EvalRun(name="current", result_json={"evaluation_set": {"id": suite_id, "sha256": current_hash}})
+@pytest.mark.parametrize(
+    ("left_hash", "right_hash"),
+    [
+        (LEGACY_DEFAULT_EVAL_SHA256, CURRENT_CRLF_DEFAULT_EVAL_SHA256),
+        (LEGACY_DEFAULT_EVAL_SHA256, CURRENT_LF_DEFAULT_EVAL_SHA256),
+        (CURRENT_CRLF_DEFAULT_EVAL_SHA256, CURRENT_LF_DEFAULT_EVAL_SHA256),
+    ],
+)
+def test_default_suite_comparison_accepts_only_reviewed_hash_pairs(left_hash, right_hash):
+    left = {"id": DEFAULT_EVAL_SUITE_ID, "sha256": left_hash}
+    right = {"id": DEFAULT_EVAL_SUITE_ID, "sha256": right_hash}
+    assert evaluations._evaluation_sets_compatible(left, right) is True
+    assert evaluations._evaluation_sets_compatible(right, left) is True
 
-    assert evaluations._eval_comparison(old_run, current_run)["comparable"] is True
 
-    current_run.result_json["evaluation_set"]["sha256"] = "0" * 64
-    comparison = evaluations._eval_comparison(old_run, current_run)
-    assert comparison["comparable"] is False
-    assert comparison["incompatibility_reasons"] == ["评测集 Hash 不一致"]
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ({"id": DEFAULT_EVAL_SUITE_ID, "sha256": None}, {"id": DEFAULT_EVAL_SUITE_ID, "sha256": None}),
+        ({"id": DEFAULT_EVAL_SUITE_ID, "sha256": "0" * 64}, {"id": DEFAULT_EVAL_SUITE_ID, "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}),
+        ({"id": DEFAULT_EVAL_SUITE_ID, "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}, {"id": "other-suite", "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}),
+        ({"id": "other-suite", "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}, {"id": "other-suite-v2", "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}),
+        ({"id": "other-suite", "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256}, {"id": "other-suite", "sha256": CURRENT_CRLF_DEFAULT_EVAL_SHA256}),
+    ],
+)
+def test_eval_comparison_rejects_missing_unknown_or_different_suite_identity(left, right):
+    assert evaluations._evaluation_sets_compatible(left, right) is False
+
+
+def test_eval_comparison_accepts_exact_same_hash_only_for_same_suite_id():
+    digest = "f" * 64
+    assert evaluations._evaluation_sets_compatible({"id": "custom", "sha256": digest}, {"id": "custom", "sha256": digest}) is True
+    assert evaluations._evaluation_sets_compatible({"id": "custom", "sha256": digest}, {"id": "different", "sha256": digest}) is False
+
+
+def test_changed_suite_content_is_not_compatible_with_a_reviewed_version(tmp_path):
+    changed_path = tmp_path / "changed.json"
+    changed_path.write_bytes(prepare.SUITE_PATH.read_bytes() + b" ")
+    changed_hash = _read_suite(changed_path)[1]
+    assert changed_hash != CURRENT_LF_DEFAULT_EVAL_SHA256
+    assert evaluations._evaluation_sets_compatible(
+        {"id": DEFAULT_EVAL_SUITE_ID, "sha256": CURRENT_LF_DEFAULT_EVAL_SHA256},
+        {"id": DEFAULT_EVAL_SUITE_ID, "sha256": changed_hash},
+    ) is False
+
+
+def test_frontend_uses_the_same_reviewed_hash_allowlist_and_identity_guards():
+    source = (ROOT / "frontend" / "app" / "evals" / "page.tsx").read_text(encoding="utf-8")
+    hashes = set(__import__("re").findall(r'"([0-9a-f]{64})"', source))
+    assert hashes == set(DEFAULT_EVAL_COMPATIBLE_SHA256S)
+    assert "if (!left?.id || left.id !== right?.id) return false;" in source
+    assert "hashes.some((hash) => !hash || !/^[0-9a-f]{64}$/.test(hash))" in source
+    assert "setBaselineId(compatible?.eval_id || \"\")" in source
 
 
 def test_api_runs_all_bundled_cases_without_claiming_unscored_quality(dataset_api):

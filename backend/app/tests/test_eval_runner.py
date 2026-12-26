@@ -290,7 +290,7 @@ async def test_rescore_reuses_saved_agent_evidence_and_only_retries_missing_metr
 
 def test_eval_comparison_requires_same_baseline_and_reports_regressions() -> None:
     shared = {
-        "evaluation_set": {"name": "fixed", "sha256": "abc"},
+        "evaluation_set": {"id": "fixed", "name": "fixed", "sha256": "a" * 64},
         "ragas": {"version": "0.4.3", "judge_model": "judge"},
         "pipeline": {"top_k": 5},
         "evaluation_complete": True,
@@ -329,7 +329,7 @@ def test_eval_comparison_requires_same_baseline_and_reports_regressions() -> Non
 
     candidate.result_json = {
         **candidate.result_json,
-        "evaluation_set": {"name": "fixed", "sha256": "different"},
+        "evaluation_set": {"id": "fixed", "name": "fixed", "sha256": "b" * 64},
     }
     incompatible = _eval_comparison(base, candidate)
     assert incompatible["comparable"] is False

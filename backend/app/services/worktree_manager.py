@@ -115,7 +115,7 @@ def _snapshot_response(
 # 同一快照范围使用锁减少并发准备竞争，保存元数据用于识别快照来自哪个目标。
 # 准备完成后刷新快照的代码分析，返回路径/版本/分析状态，供后续检索与审查核对。
 # 快照准备失败要保留错误，不能回退到任意目录还声称读的是目标 PR。
-# 这里管理的是本项目快照实现，不应仅凭函数名把它描述成所有场景都等同原生 git worktree 行为。
+# 返回项目管理的快照路径和状态，不提供原生 git worktree 的全部语义。
 def prepare_pr_worktree(db: Session, repo: Repository, pr: PullRequest) -> dict[str, Any]:
     """Prepare a PR branch snapshot for live search and refresh its code graph."""
     lock_key = f"{repo.id}:{pr.id}"

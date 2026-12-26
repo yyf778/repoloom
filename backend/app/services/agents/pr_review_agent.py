@@ -17,11 +17,8 @@ class PRReviewAgent(BaseAgent):
     def __init__(self, llm: LLMClient | None = None) -> None:
         self.llm = llm or LLMClient()
 
-    # PR 审查采用“先有规则兜底，再尝试模型增强”的路径，让无模型/无效输出也有稳定结构。
-    # 先用真实 input/context 计算 fallback，再请求 JSON 输出，合并时补齐缺失字段并执行 Pydantic 校验。
-    # 校验或合并失败时回退，不能让任意模型 JSON 直接破坏前端期待的类型。
-    # 回退能维持流程可用，但不表示模型已成功理解完整问题；诊断时需要区分两种来源。
-    # 此 Agent 返回分析数据，不在 run 内直接发布评论、合并 PR 或修改 CI。
+    # 结构化模型输出校验失败时保留基于 diff 的审查结果。
+    # 审查建议不会提交 Review 或合并 Pull Request。
     async def run(self, input_data: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
         diff_chunks = chunk_pr_files(input_data.get("files", []))
         fallback = self._fallback_review(input_data, context, diff_chunks)
@@ -33,10 +30,7 @@ class PRReviewAgent(BaseAgent):
                 pass
         return fallback
 
-    # 无模型时的PR 审查规则实现，依据输入文本、标签、文件/日志与上下文生成确定性字段。
-    # 把分类、建议、证据和置信度分别组织，后续前端不必从一段自由文本猜它们。
-    # 关键词/规则只覆盖当前项目设定的常见场景，不能被描述为通用智能或严格根因证明。
-    # 仍通过对应输出模型规范化，保持 fallback 与模型增强路径的返回契约一致。
+    # 规则根据 diff、评论和 CI 线索整理风险与检查建议，结果仍需人工复核。
     def _fallback_review(self, input_data: dict[str, Any], context: dict[str, Any], diff_chunks: list[dict[str, Any]]) -> dict[str, Any]:
         files = input_data.get("files", [])
         comments = input_data.get("comments", [])

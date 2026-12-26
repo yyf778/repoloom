@@ -17,11 +17,8 @@ class IssueAgent(BaseAgent):
     def __init__(self, llm: LLMClient | None = None) -> None:
         self.llm = llm or LLMClient()
 
-    # Issue 分诊采用“先有规则兜底，再尝试模型增强”的路径，让无模型/无效输出也有稳定结构。
-    # 先用真实 input/context 计算 fallback，再请求 JSON 输出，合并时补齐缺失字段并执行 Pydantic 校验。
-    # 校验或合并失败时回退，不能让任意模型 JSON 直接破坏前端期待的类型。
-    # 回退能维持流程可用，但不表示模型已成功理解完整问题；诊断时需要区分两种来源。
-    # 此 Agent 返回分析数据，不在 run 内直接发布评论、合并 PR 或修改 CI。
+    # 无效或不完整的模型字段不会替代规则分诊结果。
+    # 分诊结果是建议，不会在这里为 Issue 指派负责人。
     async def run(self, input_data: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
         fallback = self._fallback_analysis(input_data, context)
         llm_output = await self.llm.chat_json(ISSUE_ANALYSIS_PROMPT, {"issue": input_data, "context": context})
@@ -33,10 +30,7 @@ class IssueAgent(BaseAgent):
                 pass
         return fallback
 
-    # 无模型时的Issue 分诊规则实现，依据输入文本、标签、文件/日志与上下文生成确定性字段。
-    # 把分类、建议、证据和置信度分别组织，后续前端不必从一段自由文本猜它们。
-    # 关键词/规则只覆盖当前项目设定的常见场景，不能被描述为通用智能或严格根因证明。
-    # 仍通过对应输出模型规范化，保持 fallback 与模型增强路径的返回契约一致。
+    # 规则按常见 Issue 信号生成分诊字段，不能据此证明根因或覆盖任意项目。
     def _fallback_analysis(self, input_data: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
         text = f"{input_data.get('title', '')} {input_data.get('body', '')}".lower()
         body = str(input_data.get("body") or "")

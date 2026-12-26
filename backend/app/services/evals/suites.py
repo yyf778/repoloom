@@ -16,6 +16,19 @@ from app.services.evals.ragas_runner import RagEvalCase
 
 DEFAULT_SUITE_DIR = Path(__file__).resolve().parents[4] / "docs" / "datas" / "evals"
 AUTO_SMOKE_SUITE_ID = "auto-document-smoke"
+DEFAULT_EVAL_SUITE_ID = "repoloom-real-project-rag-baseline"
+
+# These raw-byte hashes cover the reviewed historical and current default-suite files.
+LEGACY_DEFAULT_EVAL_SHA256 = "c1c1aab0a8e9f694d0c024f0748479b7f140f685593a4dfd4f23e3463331d415"
+CURRENT_CRLF_DEFAULT_EVAL_SHA256 = "235977c3a1480d9b6b40fcb1d2688d520620869d600526c7b4a702f622758eb0"
+CURRENT_LF_DEFAULT_EVAL_SHA256 = "ad368eb3dcb315504cd89ce8d68344edfed6b847325a4fc0c916986dceb90d0f"
+DEFAULT_EVAL_COMPATIBLE_SHA256S = frozenset(
+    {
+        LEGACY_DEFAULT_EVAL_SHA256,
+        CURRENT_CRLF_DEFAULT_EVAL_SHA256,
+        CURRENT_LF_DEFAULT_EVAL_SHA256,
+    }
+)
 
 
 @dataclass(frozen=True)

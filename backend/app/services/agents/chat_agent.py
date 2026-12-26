@@ -1104,7 +1104,6 @@ class ChatAgent(BaseAgent):
     # 历史、证据、团队信息、已激活 Skill 和工具观察按各自规则整理，不直接把 state 整体序列化。
     # aggressive=True 只在溢出恢复时进一步缩短历史/工具投影；state 中的执行事实仍保留。
     # 问题本身是当前任务锚点，不能为了节省 token 只留下检索材料而丢失用户要求。
-    # 该函数返回的字符串会真实发给模型；新增说明应写在注释里，不能改提示正文。
     def _tool_calling_user_prompt(self, state: ConversationState, *, aggressive: bool = False) -> str:
         prompt_observations, prompt_events, runtime_stats = self._runtime_tool_context(
             state,

@@ -6,7 +6,7 @@
 2. 工作区工具可以列出文件、读取文件以及搜索本地代码。
 3. 记忆工具用于检索当前范围内的对话历史。RAG 用于检索可复用的非结构化证据，例如 Issue 描述、PR 讨论、失败的 CI 日志、项目文档、用户上传的知识以及经过确认的记忆笔记。工作区工具和结构化工具则负责处理当前代码与实时事实。
 4. 专项 Agent 分别执行 Issue、PR、CI、报告或安全分析。
-5. `SafetyAgent` 负责处理对外写入意图。在 MVP 阶段，它只生成操作草稿，不会直接写回 GitHub。
+5. `SafetyAgent` 将对外写入意图整理为操作草稿。只有具备 `draft:approve` 权限的用户确认待处理草稿后，ActionDraft 路由才会执行外部写入。
 6. 后端记录工具调用、引用来源、最终回答以及持久化的聊天记忆。
 
 对于涉及多个领域的工程决策，`ChatAgent` 可以调用 `workflow.run_engineering_review`：
@@ -25,4 +25,4 @@
 
 `evidence_count` 是证据条目数量，而 `citations` 是来源定位列表：一个 PR 引用可以对应多个文件和评论，两者不要求 1:1。模型不因为只有摘要或缺少原始日志就凭空扩大任务范围；确定性的覆盖检查仍阻止缺少必要 PR/CI 的合并决策。
 
-这是受约束的中心化工程工作流，不是无限自治系统。源码配置 `WORKFLOW_SYNTHESIS_MODEL_ENABLED=false`、`WORKFLOW_REPLAN_MODEL_ENABLED=false` 是成本与职责策略，不是故障。权限检查和外部操作确认始终由服务端负责。
+这是由服务端调度和校验的工程工作流。源码配置 `WORKFLOW_SYNTHESIS_MODEL_ENABLED=false`、`WORKFLOW_REPLAN_MODEL_ENABLED=false` 是成本与职责策略。演示用户权限不提供生产级身份认证，部署边界见 [安全说明](security.md)。

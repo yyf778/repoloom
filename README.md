@@ -76,22 +76,37 @@ flowchart TD
 
 ## 快速开始
 
+### Windows PowerShell
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d postgres etcd minio milvus
+
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
+### Linux/macOS Bash
+
 ```bash
 cp .env.example .env
 docker compose up -d postgres etcd minio milvus
 
 cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
 
-另开一个终端：
+另开一个终端启动前端：
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -101,7 +116,7 @@ npm run dev
 - API 文档：http://localhost:8000/docs
 - 前端：http://localhost:3000
 
-Windows 下也可以在配置 `.env` 并安装依赖后，从项目根目录运行 `npm run build --prefix frontend`，再双击 `start.cmd` 启动生产构建。使用 `stop.cmd` 停止服务，数据库卷会保留。
+`.env.example` 中的数据库地址指向本机 PostgreSQL。Compose 示例口令、端口发布和对象存储配置供本地开发使用，部署到共享或公网主机前应更换凭据并限制网络入口。Windows 下也可以在配置 `.env` 并安装依赖后，从项目根目录运行 `npm run build --prefix frontend`，再双击 `start.cmd` 启动生产构建。使用 `stop.cmd` 停止服务，数据库卷会保留。
 
 ## 仓库同步范围与状态
 
@@ -127,7 +142,7 @@ Windows 下也可以在配置 `.env` 并安装依赖后，从项目根目录运�
 
 ## RAG 知识问答系统
 
-项目内置了完整 RAG 系统：知识库创建向导、文档解析、段落感知切片、Embedding、向量/关键词混合检索、重排、召回测试、问答工作室、上下文组装、基于证据生成和编号引用。支持 TXT、Markdown、PDF、DOCX、JSON、CSV 与日志文件；重复文件会按 SHA-256 跳过。
+项目内置了 RAG 能力，按已接入仓库管理知识文档与检索配置，提供文档解析、段落感知切片、Embedding、向量/关键词混合检索、重排、召回测试、问答、上下文组装、基于证据生成和编号引用。支持 TXT、Markdown、PDF、DOCX、JSON、CSV 与日志文件；重复文件会按 SHA-256 跳过。
 
 对话链路采用混合 RAG：`ContextAssembler` 会在调用 ChatAgent 前按原始问题检索并注入证据；进入推理循环后，模型仍可把 `rag.search_similar_documents` 当作工具，改写查询、连续补查不同资料，并根据多次工具结果交叉验证答案。
 
@@ -145,14 +160,19 @@ Windows 下也可以在配置 `.env` 并安装依赖后，从项目根目录运�
 
 知识库默认选择 `Qwen/Qwen3-Embedding-0.6B` 与 `qwen3-rerank`。安装 `backend/requirements-local-embedding.txt` 后可运行本地 Qwen Embedding；配置 `DASHSCOPE_API_KEY`、`RERANK_BASE_URL` 后可切换百炼 `text-embedding-v4` 与 `qwen3-rerank`。默认 Embedding 依赖缺失时系统会明确报错，不会在生产配置下静默改用另一套向量空间；只有上面的本地演示脚本会显式选择 deterministic embedding。已经配置 `LLM_API_KEY` 时，可用 `.\scripts\start_rag.ps1 -UseConfiguredLLM` 启用模型生成。
 
+先调用仓库接入接口建立项目记录，再使用项目 RAG 接口查看配置和管理文档。前端“项目知识”页面也会引导用户从仓库接入开始。
+
 RAG API：
 
 ```text
-POST /api/rag/knowledge-bases
-GET  /api/rag/knowledge-bases
-GET  /api/rag/knowledge-bases/{repo_id}
-POST /api/rag/knowledge-bases/{repo_id}/documents
-POST /api/rag/knowledge-bases/{repo_id}/retrieval-tests
+POST /api/repos/connect
+GET  /api/rag/repositories
+GET  /api/rag/repositories/{repo_id}
+PATCH /api/rag/repositories/{repo_id}/config
+GET  /api/rag/repositories/{repo_id}/documents
+POST /api/rag/repositories/{repo_id}/documents
+GET  /api/rag/repositories/{repo_id}/retrieval-tests
+POST /api/rag/repositories/{repo_id}/retrieval-tests
 GET  /api/rag/{repo_id}/status
 POST /api/rag/{repo_id}/search
 POST /api/rag/{repo_id}/ask

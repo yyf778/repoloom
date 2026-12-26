@@ -302,7 +302,7 @@ def _ripgrep_matches(checkout: Path, root: Path, terms: list[str], max_matches: 
 def _python_matches(checkout: Path, root: Path, terms: list[str], max_files: int = 1000) -> list[tuple[float, str, int, str]]:
     paths = [root] if root.is_file() else root.rglob("*")
     matches: list[tuple[float, str, int, str]] = []  # 每个文件最终只收一个最高分匹配，避免长文件用重复命中霸占结果列表
-    files_seen = 0  # 已检查的候选文本文件数，开始为 0，用于限制没有 ripgrep 时的回退扫描成本
+    files_seen = 0  # 已检查的候选文本文件数，用于限制回退扫描成本。
     # 外层逐个检查文件，先排除依赖/非文本/超限对象，降低无意义扫描并守住允许范围。
     for path in paths:
         if not path.is_file():
